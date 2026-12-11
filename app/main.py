@@ -258,6 +258,8 @@ async def unhandled_handler(request: Request, exc: Exception):
     log.exception("[error] unhandled: %s", exc)
     return JSONResponse(status_code=500, content={"error": "internal error"})
 
+
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host="0.0.0.0", port=config.settings.port)
