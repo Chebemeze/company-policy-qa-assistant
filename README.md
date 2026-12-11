@@ -14,12 +14,11 @@ called, so unanswerable questions never reach the API.
 ## 1. Setup and run
 
 ```bash
-git clone https://github.com/Chebemeze/company-policy-qa-assistant.git
 python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-cp .env.example .env          # then put your key in GEMINI_API_KEY variable found inside the .env file
-uvicorn app.main:app --port 8000
+cp .env.example .env          # then put your key in GEMINI_API_KEY
+python -m app.main     # to run the uvicorn server
 ```
 
 Without `GEMINI_API_KEY` the service refuses to start and says why:
@@ -37,7 +36,7 @@ the 48 chunks and caches the matrix in `data/vectors.npz`; later starts are
 near-instant. If the cache is missing or stale it is rebuilt automatically, so there
 is no separate indexing step.
 
-### Try it
+### on another terminal Try it:
 
 ```bash
 curl -s localhost:8000/health
@@ -220,10 +219,10 @@ uses — and asks you to judge each answer interactively. Verdicts are written t
 next run resumes where you left off.
 
 ```bash
-# terminal 1 to start the server
-uvicorn app.main:app --port 8000
+# terminal 1 to start the server if not already started
+python -m app.main
 
-# terminal 2
+# terminal 2 to run the evaluation script
 python eval/run_eval.py --fresh
 ```
 
