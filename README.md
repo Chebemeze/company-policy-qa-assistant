@@ -14,10 +14,11 @@ called, so unanswerable questions never reach the API.
 ## 1. Setup and run
 
 ```bash
+git clone https://github.com/Chebemeze/company-policy-qa-assistant.git
 python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-cp .env.example .env          # then put your key in GEMINI_API_KEY
+cp .env.example .env          # then put your key in GEMINI_API_KEY variable found inside the .env file
 uvicorn app.main:app --port 8000
 ```
 
