@@ -1,0 +1,136 @@
+# Push to `develop`: run the test suite, lint, and confirm the service actually starts.
+#
+# This is the fast feedback loop. Everything here runs without an API key — the
+# tests replace the generator with a stub — so a contributor can push a branch and
+# get a verdict in about a minute.
+
+name: CI
+
+on:
+  push:
+    branches: [develop]
+  # Also run on pull requests into main, so a broken branch is stopped before it
+  # reaches the release workflow.
+  pull_request:
+    branches: [main]
+
+# One run per branch: superseded pushes are cancelled rather than queued.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # The embedding model is ~90 MB and is downloaded on first use. Caching it
+      # keeps the job well under a minute after the first run, and means a failure
+      # here is a real failure rather than a flaky download.
+      - name: Cache embedding model
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/fastembed_cache
+          key: fastembed-${{ runner.os }}-${{ hashFiles('app/config.py') }}
+
+      - name: Run tests
+        env:
+          FASTEMBED_CACHE_PATH: ${{ runner.temp }}/fastembed_cache
+        run: python -m pytest tests/ -q
+
+      # Proves the README's claim that no API key is needed for the suite: the
+      # tests must pass with GEMINI_API_KEY unset, which it is here.
+      - name: Confirm no key is required
+        run: |
+          if [ -n "${GEMINI_API_KEY:-}" ]; then
+            echo "GEMINI_API_KEY is set unexpectedly"; exit 1
+          fi
+          echo "OK: tests ran without GEMINI_API_KEY"
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install ruff
+        run: pip install ruff==0.17.7
+
+      - name: Ruff check
+        run: ruff check .
+
+      - name: Ruff format check
+        run: ruff format --check .
+
+  smoke:
+    name: Service starts and serves /health
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Cache embedding model
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/fastembed_cache
+          key: fastembed-${{ runner.os }}-${{ hashFiles('app/config.py') }}
+
+      # A key is required to boot, but it is never called: /health does not touch
+      # the provider, and the smoke test only asks whether the service comes up.
+      - name: Start service and check /health
+        env:
+          FASTEMBED_CACHE_PATH: ${{ runner.temp }}/fastembed_cache
+          GEMINI_API_KEY: ci-placeholder-not-a-real-key
+        run: |
+          python -m uvicorn app.main:app --port 8000 > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8000/health > /dev/null; then break; fi
+            sleep 1
+          done
+          echo "--- health ---"
+          curl -sf http://127.0.0.1:8000/health || { echo "service did not start"; cat server.log; exit 1; }
+          echo
+          echo "--- error shape: empty question must be 422 JSON ---"
+          code=$(curl -s -o /tmp/err.json -w '%{http_code}' \
+            -X POST http://127.0.0.1:8000/ask \
+            -H 'Content-Type: application/json' -d '{"question":""}')
+          cat /tmp/err.json; echo
+          [ "$code" = "422" ] || { echo "expected 422, got $code"; exit 1; }
+          echo "--- startup log ---"
+          head -5 server.log
