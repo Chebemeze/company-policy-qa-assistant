@@ -44,7 +44,7 @@ is no separate indexing step.
 curl -s localhost:8000/health
 # {"status":"ok"}
 
-curl -s localhost:8000/ask \
+curl -s -X POST localhost:8000/ask \
   -H 'Content-Type: application/json' \
   -d '{"question": "How much paternity leave do I get?"}'
 ```
@@ -65,6 +65,12 @@ curl -s localhost:8000/ask \
 ```
 
 A question the corpus cannot answer returns the fixed refusal with no citations:
+
+```bash
+curl -s -X POST localhost:8000/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"question": "What percentage of my salary does the company contribute to my pension?"}'
+```
 
 ```json
 {
