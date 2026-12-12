@@ -12,6 +12,7 @@ called, so unanswerable questions never reach the API.
 ---
 
 ## 1. Setup and run
+This project requires Python 3.11 or newer (tested on 3.11, 3.12 and 3.13).
 
 ```bash
 git clone https://github.com/Chebemeze/company-policy-qa-assistant.git
