@@ -74,6 +74,8 @@ A question the corpus cannot answer returns the fixed refusal with no citations:
   "citations": []
 }
 ```
+An optional write-up of failures, improvements and limitations is in
+`WRITEUP.md` 
 
 ---
 
